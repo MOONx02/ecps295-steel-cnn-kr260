@@ -46,3 +46,7 @@ report/*.log
 report/fig_tiled_a.png
 report/fig_tiled_b.png
 
+# Local / private tooling (not for public tree)
+.cursor/
+.githooks/
+START_HERE.txt
