@@ -84,10 +84,3 @@ vitis-run --mode hls --tcl run_hls_v2.tcl   rem opt_v2 (+ co-sim / impl as scrip
 4. Power recipe: `results/power/kr260_power_recipe.txt`
 
 Headline logs live under `results/kr260/`.
-
----
-
-## Citation / course use
-
-This repository is the source + results package for the ECPS 295 final report.
-Include the repo URL in your submission alongside the PDF (and a short demo video for KR260 extra credit if you record one).
