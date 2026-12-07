@@ -1,0 +1,48 @@
+# Build / tools
+*.o
+*.exe
+*.elf
+*.bit
+*.bit.bin
+*.xsa
+*.jou
+*.log
+*.str
+.Xil/
+__pycache__/
+*.pyc
+
+# Local HLS / Vivado trees (regenerate)
+**/baseline/
+**/opt_v*/
+**/.autopilot/
+**/vivado_*/
+**/impl/
+**/syn/
+**/sim/
+
+# Binaries / secrets
+fpga_test_cnn
+test_ref
+test_ref_mt
+libgomp*
+id_*
+*.pem
+*.key
+!.gitignore
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.out
+report/*.log
+report/fig_tiled_a.png
+report/fig_tiled_b.png
+

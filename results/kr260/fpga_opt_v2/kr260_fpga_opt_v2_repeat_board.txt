@@ -1,0 +1,91 @@
+----- RUN 1 -----
+sample 00: ok  pred=0
+sample 01: ok  pred=1
+sample 02: ok  pred=2
+sample 03: ok  pred=3
+sample 04: ok  pred=4
+sample 05: ok  pred=5
+sample 06: ok  pred=0
+sample 07: ok  pred=1
+sample 08: ok  pred=2
+sample 09: ok  pred=3
+sample 10: ok  pred=4
+sample 11: ok  pred=5
+timed 200 inferences: 0.261 ms/image (PS handoff + PL)
+12/12 classified correctly, 0 samples with element mismatches
+
+----- RUN 2 -----
+sample 00: ok  pred=0
+sample 01: ok  pred=1
+sample 02: ok  pred=2
+sample 03: ok  pred=3
+sample 04: ok  pred=4
+sample 05: ok  pred=5
+sample 06: ok  pred=0
+sample 07: ok  pred=1
+sample 08: ok  pred=2
+sample 09: ok  pred=3
+sample 10: ok  pred=4
+sample 11: ok  pred=5
+timed 200 inferences: 0.261 ms/image (PS handoff + PL)
+12/12 classified correctly, 0 samples with element mismatches
+
+----- RUN 3 -----
+sample 00: ok  pred=0
+sample 01: ok  pred=1
+sample 02: ok  pred=2
+sample 03: ok  pred=3
+sample 04: ok  pred=4
+sample 05: ok  pred=5
+sample 06: ok  pred=0
+sample 07: ok  pred=1
+sample 08: ok  pred=2
+sample 09: ok  pred=3
+sample 10: ok  pred=4
+sample 11: ok  pred=5
+timed 200 inferences: 0.261 ms/image (PS handoff + PL)
+12/12 classified correctly, 0 samples with element mismatches
+
+----- RUN 4 -----
+sample 00: ok  pred=0
+sample 01: ok  pred=1
+sample 02: ok  pred=2
+sample 03: ok  pred=3
+sample 04: ok  pred=4
+sample 05: ok  pred=5
+sample 06: ok  pred=0
+sample 07: ok  pred=1
+sample 08: ok  pred=2
+sample 09: ok  pred=3
+sample 10: ok  pred=4
+sample 11: ok  pred=5
+timed 200 inferences: 0.261 ms/image (PS handoff + PL)
+12/12 classified correctly, 0 samples with element mismatches
+
+----- RUN 5 -----
+sample 00: ok  pred=0
+sample 01: ok  pred=1
+sample 02: ok  pred=2
+sample 03: ok  pred=3
+sample 04: ok  pred=4
+sample 05: ok  pred=5
+sample 06: ok  pred=0
+sample 07: ok  pred=1
+sample 08: ok  pred=2
+sample 09: ok  pred=3
+sample 10: ok  pred=4
+sample 11: ok  pred=5
+timed 200 inferences: 0.261 ms/image (PS handoff + PL)
+12/12 classified correctly, 0 samples with element mismatches
+
+=== SUMMARY ===
+timed 200 inferences: 0.261 ms/image (PS handoff + PL)
+12/12 classified correctly, 0 samples with element mismatches
+timed 200 inferences: 0.261 ms/image (PS handoff + PL)
+12/12 classified correctly, 0 samples with element mismatches
+timed 200 inferences: 0.261 ms/image (PS handoff + PL)
+12/12 classified correctly, 0 samples with element mismatches
+timed 200 inferences: 0.261 ms/image (PS handoff + PL)
+12/12 classified correctly, 0 samples with element mismatches
+timed 200 inferences: 0.261 ms/image (PS handoff + PL)
+12/12 classified correctly, 0 samples with element mismatches

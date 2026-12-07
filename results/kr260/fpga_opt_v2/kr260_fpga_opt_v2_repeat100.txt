@@ -1,0 +1,19 @@
+=== FPGA repeatability: 100 runs x 200 inferences ===
+host=kria ip=192.168.1.242 date=2026-11-17T21:34:02+00:00
+overlay=cnn_opt_v2 0->0,
+
+run 10/100  0.261 ms/image  12/12  mism=with  PASS
+run 20/100  0.261 ms/image  12/12  mism=with  PASS
+run 30/100  0.261 ms/image  12/12  mism=with  PASS
+run 40/100  0.261 ms/image  12/12  mism=with  PASS
+run 50/100  0.261 ms/image  12/12  mism=with  PASS
+run 60/100  0.261 ms/image  12/12  mism=with  PASS
+run 70/100  0.261 ms/image  12/12  mism=with  PASS
+run 80/100  0.261 ms/image  12/12  mism=with  PASS
+run 90/100  0.261 ms/image  12/12  mism=with  PASS
+run 100/100  0.261 ms/image  12/12  mism=with  PASS
+
+=== SUMMARY ===
+runs=100 pass=100 fail=0
+ms/image: min=0.261 max=0.261 mean=0.261000 n=100
+    100 0.261

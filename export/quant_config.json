@@ -1,0 +1,155 @@
+{
+  "model_sha256": "f7411c7e3d1dd59e1c3050234eeafd858a23bd022f4c660423017def40f3ada6",
+  "calibration": "all training images only, no augmentation",
+  "classes": [
+    "crazing",
+    "inclusion",
+    "patches",
+    "pitted_surface",
+    "rolled-in_scale",
+    "scratches"
+  ],
+  "rounding": "AP_RND: floor(x*2^F+0.5), ties toward positive infinity",
+  "overflow": "AP_SAT signed saturation at each activation/weight assignment",
+  "accumulator": "exact signed int64; bias rounded to F_input+F_weight; no intermediate narrowing",
+  "requantization": "once per full dot product after bias and ReLU; pool preserves scale",
+  "accuracy": {
+    "float": 0.9555555555555556,
+    "16": 0.9555555555555556,
+    "8": 0.9055555555555556
+  },
+  "formats": {
+    "16": {
+      "input": {
+        "W": 16,
+        "I": 2,
+        "F": 14,
+        "observed_max_abs": 1.0
+      },
+      "layers": {
+        "conv1": {
+          "weight": {
+            "W": 16,
+            "I": 1,
+            "F": 15,
+            "observed_max_abs": 0.3933977782726288
+          },
+          "output": {
+            "W": 16,
+            "I": 1,
+            "F": 15,
+            "observed_max_abs": 0.9989664554595947
+          }
+        },
+        "conv2": {
+          "weight": {
+            "W": 16,
+            "I": 1,
+            "F": 15,
+            "observed_max_abs": 0.3549604117870331
+          },
+          "output": {
+            "W": 16,
+            "I": 1,
+            "F": 15,
+            "observed_max_abs": 0.9221422672271729
+          }
+        },
+        "conv3": {
+          "weight": {
+            "W": 16,
+            "I": 1,
+            "F": 15,
+            "observed_max_abs": 0.5230056643486023
+          },
+          "output": {
+            "W": 16,
+            "I": 3,
+            "F": 13,
+            "observed_max_abs": 2.899160385131836
+          }
+        },
+        "fc": {
+          "weight": {
+            "W": 16,
+            "I": 1,
+            "F": 15,
+            "observed_max_abs": 0.5259451270103455
+          },
+          "output": {
+            "W": 16,
+            "I": 7,
+            "F": 9,
+            "observed_max_abs": 57.02690124511719
+          }
+        }
+      }
+    },
+    "8": {
+      "input": {
+        "W": 8,
+        "I": 2,
+        "F": 6,
+        "observed_max_abs": 1.0
+      },
+      "layers": {
+        "conv1": {
+          "weight": {
+            "W": 8,
+            "I": 1,
+            "F": 7,
+            "observed_max_abs": 0.3933977782726288
+          },
+          "output": {
+            "W": 8,
+            "I": 2,
+            "F": 6,
+            "observed_max_abs": 0.9989664554595947
+          }
+        },
+        "conv2": {
+          "weight": {
+            "W": 8,
+            "I": 1,
+            "F": 7,
+            "observed_max_abs": 0.3549604117870331
+          },
+          "output": {
+            "W": 8,
+            "I": 1,
+            "F": 7,
+            "observed_max_abs": 0.9221422672271729
+          }
+        },
+        "conv3": {
+          "weight": {
+            "W": 8,
+            "I": 1,
+            "F": 7,
+            "observed_max_abs": 0.5230056643486023
+          },
+          "output": {
+            "W": 8,
+            "I": 3,
+            "F": 5,
+            "observed_max_abs": 2.899160385131836
+          }
+        },
+        "fc": {
+          "weight": {
+            "W": 8,
+            "I": 1,
+            "F": 7,
+            "observed_max_abs": 0.5259451270103455
+          },
+          "output": {
+            "W": 8,
+            "I": 7,
+            "F": 1,
+            "observed_max_abs": 57.02690124511719
+          }
+        }
+      }
+    }
+  }
+}

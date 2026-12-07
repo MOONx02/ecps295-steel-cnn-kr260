@@ -1,0 +1,130 @@
+    A Low-Latency Tiled CNN Accelerator on the KR260 FPGA for
+             Real-Time Steel Surface Defect Inspection
+                                                   ECPS 295 Final Project Proposal
+                   Tae Moon                                        Lindsay Li                                    Xinyu Yao
+              taem1@uci.edu                                   tianconl@uci.edu                               xyao24@uci.edu
+       University of California, Irvine                 University of California, Irvine               University of California, Irvine
+              Irvine, CA, USA                                  Irvine, CA, USA                                Irvine, CA, USA
+Abstract                                                                                                          Compute engine: 𝑇𝑚 × 𝑇𝑛 MACs
+
+Automated visual inspection on factory lines needs a defect deci-                                 Input tile
+                                                                                                                                              +
+                                                                                                    buffer
+sion for every part within a few milliseconds, on hardware that
+                                                                                   DDR
+sits next to the machine with a small power budget. We propose to                  (off-
+                                                                                                  Weight tile
+                                                                                                                                              +
+                                                                                                   buffer
+design a convolutional neural network (CNN) inference accelerator                  chip)
+
+in Vitis HLS for the AMD Kria KR260, apply loop tiling, pipelin-                                  Output tile                                 +
+                                                                                                    buffer
+ing, unrolling, array partitioning and fixed-point quantization to
+minimize per-image latency, and compare it against the KR260’s                                                     𝑇𝑛 inputs per row, adder tree per output
+
+embedded ARM CPU on the NEU steel surface defect dataset.
+                                                                           Figure 1: Planned tiled conv engine, following Zhang et al. [8].
+CCS Concepts                                                               Input and weight tiles are partitioned across BRAM banks;
+• Hardware → Hardware accelerators; • Computing method-                    a 𝑇𝑚 × 𝑇𝑛 multiplier array with adder trees accumulates the
+ologies → Neural networks.                                                 output tile on chip (array size illustrative).
+
+Keywords
+FPGA, high-level synthesis, CNN accelerator, quantization, defect          standard integer-only quantization for inference. On the application
+inspection                                                                 side, the NEU dataset [5] is a common steel defect benchmark, and
+                                                                           recent work such as Hu et al. [2] improves detection accuracy on
+1    Introduction and Motivation                                           it using self-supervised pretraining on GPUs. These works do not
+                                                                           target low-latency deployment on low-power hardware, which is
+Steel strips and other manufactured parts move past inspection
+                                                                           the gap our project addresses.
+cameras at high speed, and a defect such as a crack, scratch or
+inclusion must be detected before the part leaves the station. Deep
+CNNs classify such defects accurately, but deployment is the bottle-       3    Proposed Approach
+neck: an embedded CPU is too slow for real-time per-part decisions,        Network and data. We will train a small LeNet-style CNN in
+while a GPU draws too much power and adds cost for a single                PyTorch on NEU (1,800 images, 6 classes), with images downscaled
+inspection station. FPGAs are attractive here because they provide         from 200 × 200 to 64 × 64 grayscale. The tentative structure is three
+fine-grained parallelism, deterministic cycle-level latency and low        3 × 3 conv layers (8, 16, 32 channels) with ReLU and 2 × 2 max
+power [4, 8].                                                              pooling, followed by one fully connected layer (2048 → 6 classes).
+   Problem. Given a small CNN that classifies steel surface images         All conv layers use stride 1 and “same” zero padding, so each conv
+into six defect types, how fast and how efficiently can it run on a low-   keeps the spatial size and each pool halves it: 64 × 64 → 32 × 32 →
+cost edge FPGA? Our goal is to minimize single-image latency on the        16 × 16 → 8 × 8. Before writing any HLS, we will compare float,
+KR260 while keeping accuracy within about 1% of the floating-point         16-bit and 8-bit fixed-point accuracy in PyTorch, then export the
+model, and to explain the result with an analytical cycle model and        weights and golden outputs for every layer.
+the roofline model [7].                                                       Accelerator (core). A reusable conv/pool engine in Vitis HLS,
+                                                                           verified layer by layer against the golden outputs with a C testbench.
+2    Related Work                                                          Figure 1 shows the planned structure: input and weight tile buffers
+Zhang et al. [8] proposed a tiled CNN accelerator in HLS, with             feed a 𝑇𝑚 ×𝑇𝑛 multiplier array with adder trees, and the output tile
+𝑇𝑚 × 𝑇𝑛 unrolled multiplier arrays chosen by roofline analysis; our        is accumulated on chip.
+design follows this template. Qiu et al. [4] showed that dynamic-               (1) Loop tiling of the output-channel, input-channel and spatial
+precision fixed-point (16- and 8-bit) data cuts the resource and                    loops (𝑇𝑚 ,𝑇𝑛 ,𝑇𝑟 ,𝑇𝑐 ) so each tile fits in on-chip BRAM.
+bandwidth needs of embedded FPGA CNNs with little accuracy                      (2) Loop interchange, unrolling and pipelining: the 𝑇𝑚 and 𝑇𝑛
+loss. FINN [6] pushed this to binarized networks with a streaming                   loops are fully unrolled into a 𝑇𝑚 ×𝑇𝑛 multiplier array with
+dataflow architecture. Hao et al. [1] co-designed a lightweight CNN                 adder trees, and the loop above is pipelined to II = 1.
+and its FPGA accelerator for an edge Xilinx board, but target object            (3) Array partitioning of the tile buffers so every multiplier gets
+detection with a larger network than ours. Jacob et al. [3] established             its operands each cycle.
+                                                                                                                                                          Moon, Li, and Yao
+
+
+    (4) Fixed-point arithmetic (ap_fixed, 16 and 8 bit) to use fewer                    [5] Kechen Song and Yunhui Yan. 2013. A Noise Robust Method Based on Completed
+        DSPs and raise parallelism.                                                         Local Binary Patterns for Hot-Rolled Steel Strip Surface Defects. Applied Surface
+                                                                                            Science 285 (2013), 858–864.
+                                                                                        [6] Yaman Umuroglu, Nicholas J. Fraser, Giulio Gambardella, Michaela Blott, Philip
+   Stretch goals. (1) Double (ping-pong) buffering to overlap DDR                           Leong, Magnus Jahre, and Kees Vissers. 2017. FINN: A Framework for Fast,
+transfers with computation. (2) A design-space sweep over tile                              Scalable Binarized Neural Network Inference. In Proc. ACM/SIGDA Int. Symp. on
+sizes and bit widths, plotted on the roofline model, showing latency                        Field-Programmable Gate Arrays (FPGA). 65–74.
+                                                                                        [7] Samuel Williams, Andrew Waterman, and David Patterson. 2009. Roofline: An
+against DSP and BRAM use.                                                                   Insightful Visual Performance Model for Multicore Architectures. Commun. ACM
+   Evaluation. On the KR260 we will measure latency per image,                              52, 4 (2009), 65–76.
+throughput (images/s), DSP, BRAM and LUT usage, power, and                              [8] Chen Zhang, Peng Li, Guangyu Sun, Yijin Guan, Bingjun Xiao, and Jason Cong.
+                                                                                            2015. Optimizing FPGA-based Accelerator Design for Deep Convolutional Neural
+classification accuracy, all compared against the same CNN run-                             Networks. In Proc. ACM/SIGDA Int. Symp. on Field-Programmable Gate Arrays
+ning on the KR260’s ARM Cortex-A53 cores. Power will be read                                (FPGA). 161–170.
+from the board’s on-chip rail monitors (xmutil platformstats)
+during sustained inference, for both the CPU baseline and the ac-
+celerator. We will also compare measured cycles with the per-layer
+compute-bound estimate ⌈𝑀/𝑇𝑚 ⌉ ⌈𝑁 /𝑇𝑛 ⌉𝑅𝐶𝐾 2 from [8], which ex-
+cludes DDR transfer time; the gap between the two quantifies how
+much the stretch-goal double buffering could recover.
+
+4    Tentative Timeline
+      Week 1 Tae: finalize and train the network; float vs. 16-bit
+        vs. 8-bit accuracy in PyTorch; export weights and golden
+        outputs; ARM CPU baseline. Xinyu: set up the Vitis/Vivado
+        flow and a minimal kernel on the KR260.
+      Week 2 Baseline HLS conv and pool kernels passing the C
+        testbench; add tiling, unrolling, pipelining and partitioning.
+      Week 3 Fixed-point versions; full network running on the
+        KR260; first latency, resource and power measurements.
+        Checkpoint: the fixed-point network runs end-to-end on the
+        KR260 and beats the ARM baseline on latency; everything
+        after this is improvement, not risk.
+      Week 4 Stretch goals if time allows; final measurements, plots
+        and roofline analysis; report and presentation.
+
+5    Work Assignments
+      Tae Moon Model training, quantization study, golden out-
+         puts and ARM CPU baseline; then joins the HLS work.
+         Assembles the final report.
+      Lindsay Li HLS conv/pool kernels, C testbench, and tiling,
+         pipelining and unrolling optimizations (the largest part).
+         Prepares the presentation slides.
+      Xinyu Yao KR260 integration (Vivado block design, host code),
+         measurements and roofline analysis.
+All members write their own sections of the report and present.
+
+References
+[1] Cong Hao, Xiaofan Zhang, Yuhong Li, Sitao Huang, Jinjun Xiong, Kyle Rupnow,
+    Wen mei Hwu, and Deming Chen. 2019. FPGA/DNN Co-Design: An Efficient
+    Design Methodology for IoT Intelligence on the Edge. In Proc. Design Automation
+    Conference (DAC). 206:1–206:6.
+[2] Shiyu Hu, Xudong Ma, and Wei Xu. 2025. Application of Self-Supervised Learning
+    in Steel Surface Defect Detection. Journal of Materials Informatics 5 (2025), 44.
+[3] Benoit Jacob, Skirmantas Kligys, Bo Chen, Menglong Zhu, Matthew Tang, Andrew
+    Howard, Hartwig Adam, and Dmitry Kalenichenko. 2018. Quantization and
+    Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference. In
+    Proc. IEEE Conf. on Computer Vision and Pattern Recognition (CVPR). 2704–2713.
+[4] Jiantao Qiu, Jie Wang, Song Yao, Kaiyuan Guo, Boxun Li, Erjin Zhou, Jincheng Yu,
+    Tianqi Tang, Ningyi Xu, Sen Song, Yu Wang, and Huazhong Yang. 2016. Going
+    Deeper with Embedded FPGA Platform for Convolutional Neural Network. In
+    Proc. ACM/SIGDA Int. Symp. on Field-Programmable Gate Arrays (FPGA). 26–35.
+

@@ -1,0 +1,31 @@
+﻿KR260 power & energy (2026-11-29)
+Method: sudo xmutil xlnx_platformstats + INA260 SOM rail average during sustained loops
+
+IDLE
+  platformstats SOM: 3.17 W (n=2)
+  ina260 mean:       3.1638 W
+
+FPGA busy (opt_v2 loop)
+  platformstats SOM: 3.37 W (n=7)
+  ina260 mean:       3.3215 W
+  extra vs idle:     0.158 W
+
+CPU busy (plain C test_ref loop)
+  platformstats SOM: 3.41 W (n=7)
+  ina260 mean:       3.4073 W
+  extra vs idle:     0.244 W
+
+ENERGY (recipe: busy_W × ms/image = mJ/image)
+  FPGA:     3.3215 W × 0.261 ms = 0.867 mJ/image
+  CPU float:3.4073 W × 45.18 ms = 153.9 mJ/image
+  CPU Q16:  3.4073 W × 33.13 ms = 112.9 mJ/image
+
+COMPARE
+  Energy ratio vs float C: 178× less energy/image on FPGA
+  Energy ratio vs Q16 C:   130×
+
+FILL-IN FOR PDF SLIDE
+  FPGA  3.32 W · 0.87 mJ
+  Arm CPU  3.41 W · 154 mJ   (using float 45.18 ms)
+  Optional Q16 energy: 113 mJ
+  Summary table power (FPGA): 3.32 W

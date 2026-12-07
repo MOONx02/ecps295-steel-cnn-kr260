@@ -1,0 +1,25 @@
+KR260 multi-core CPU baseline (2026-11-29)
+Method: OpenMP over independent full cnn_forward_* (batch throughput).
+Build: -O3 -fopenmp -march=armv8-a+simd -mtune=cortex-a53
+Run:   OMP_PROC_BIND=close OMP_PLACES=cores ./test_ref_mt artifacts/export 400
+
+Q16  (bit-exact vs FPGA math)
+  1 thread: 11.13 ms/image
+  2 threads: 5.62 ms/image  (~1.98×)
+  3 threads: 3.77 ms/image  (~2.95×)
+  4 threads: 2.89 ms/image  (~3.85×)
+
+float
+  1 thread: 20.36 ms/image
+  4 threads: 5.34 ms/image  (~3.81×)
+
+Reference (existing -O2 single-core test_ref, 20 reps)
+  float 42.99 ms/image; Q16 33.14 ms/image
+
+FPGA opt_v2: 0.261 ms/image
+  vs 4-core Q16+NEON: 2.89 / 0.261 ≈ 11.1×
+  vs 1-core Q16 -O3:  11.13 / 0.261 ≈ 42.6×
+  vs 1-core Q16 -O2:  33.14 / 0.261 ≈ 127×
+
+Note: "perfect 4× of old -O2" was ~11.3 ms theoretical; measured 4-core+NEON
+beats that because -O3/NEON alone already cuts single-core Q16 to ~11 ms.

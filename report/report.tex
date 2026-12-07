@@ -1,0 +1,355 @@
+\documentclass[sigconf,nonacm]{acmart}
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+
+\begin{document}
+\title{A Low-Latency Tiled CNN Accelerator on the KR260 FPGA\\for Real-Time Steel Surface Defect Inspection}
+\subtitle{ECPS 295 Final Project Report}
+
+\author{Tae Moon}
+\email{taem1@uci.edu}
+\affiliation{%
+  \institution{University of California, Irvine}
+  \city{Irvine}
+  \state{CA}
+  \country{USA}
+}
+\author{Lindsay Li}
+\email{tianconl@uci.edu}
+\affiliation{%
+  \institution{University of California, Irvine}
+  \city{Irvine}
+  \state{CA}
+  \country{USA}
+}
+\author{Xinyu Yao}
+\email{xyao24@uci.edu}
+\affiliation{%
+  \institution{University of California, Irvine}
+  \city{Irvine}
+  \state{CA}
+  \country{USA}
+}
+
+\begin{abstract}
+Inline steel surface inspection needs a defect decision for every part, on hardware that sits next to the camera with a small power budget.
+We design, verify, and deploy a CNN inference accelerator for six-class steel defect classification (NEU-CLS) on the AMD Kria KR260, written in Vitis HLS.
+Starting from a plain-C baseline, we apply Zhang-style loop tiling, unrolling and pipelining, 16-bit fixed-point arithmetic, and a set of memory-layout changes that cut on-chip block RAM from 126\% of the device to 4.5\%.
+A seven-point design-space exploration, predicted by an analytical cycle model to within 0.4\% of synthesis, selects the final design (\texttt{opt\_v2}).
+On the board, \texttt{opt\_v2} classifies a $64\times64$ image in 0.261\,ms (3{,}830 images/s), bit-exact with the PyTorch fixed-point model that retains the float test accuracy of 95.56\%.
+That is 98$\times$ faster than our unoptimized HLS design, 11$\times$ faster than all four Arm Cortex-A53 cores running optimized NEON code, and uses 0.87\,mJ per image---178$\times$ less energy than the single-core C reference measured on the same module.
+\end{abstract}
+
+\begin{CCSXML}
+<ccs2012>
+ <concept>
+  <concept_id>10010583.10010662.10010668</concept_id>
+  <concept_desc>Hardware~Hardware accelerators</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10010147.10010257.10010293.10010294</concept_id>
+  <concept_desc>Computing methodologies~Neural networks</concept_desc>
+  <concept_significance>300</concept_significance>
+ </concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Hardware~Hardware accelerators}
+\ccsdesc[300]{Computing methodologies~Neural networks}
+
+\keywords{FPGA, high-level synthesis, CNN accelerator, loop tiling, fixed-point quantization, defect inspection, Kria KR260}
+\maketitle
+
+\section{Introduction}
+\textbf{Background.}
+The world produced 1{,}882.6 million tonnes of crude steel in 2024~\cite{worldsteel2025}.
+Rolled strip ends up in cars, appliances and buildings, so a surface flaw that leaves the mill becomes a customer's problem.
+Mills already run camera-based surface inspection, and steelmakers have released line-camera data publicly to push deep-learning detection~\cite{severstal2019}.
+
+\textbf{Motivation.}
+The accuracy side of the problem is largely solved: CNNs classify steel defects well on GPUs~\cite{hu2025}.
+What is missing is fast, low-power deployment at the inspection station.
+An embedded CPU is too slow for a decision on every part, and a GPU costs too much power and money for a single station.
+FPGAs offer fine-grained parallelism, deterministic latency and low power right next to the camera~\cite{zhang2015,qiu2016}.
+
+\textbf{Problem definition.}
+Given a small CNN that classifies a grayscale steel surface image into one of six defect classes (crazing, inclusion, patches, pitted surface, rolled-in scale, scratches; Figure~\ref{fig:neu}), our goal is to \emph{minimize single-image latency} on the KR260 while keeping accuracy within about 1\% of the floating-point model, and to explain the result with a cycle model and the roofline model~\cite{williams2009}.
+
+\begin{figure}[t]
+\includegraphics[width=\columnwidth]{fig_neu.png}
+\caption{One NEU-CLS sample per defect class ($200\times200$ grayscale, shown before resizing to $64\times64$).}
+\Description{Six grayscale steel surface images labeled crazing, inclusion, patches, pitted surface, rolled-in scale and scratches.}
+\label{fig:neu}
+\end{figure}
+
+\section{Contributions}
+\begin{enumerate}
+\item \textbf{A complete, measured edge deployment.}
+A CNN accelerator that runs on the KR260 at 0.261\,ms per image with 0 mismatches against the golden outputs, compared against a fair multi-core NEON CPU baseline and with measured power on the same module.
+\item \textbf{A bit-exact verification flow.}
+A PyTorch-to-HLS flow with a fixed rounding contract and per-layer golden files, so every optimization is checked bit-for-bit, layer by layer, in C simulation, RTL co-simulation and on the board.
+\item \textbf{A memory-first optimization study.}
+We show that after tiling, on-chip memory layout---not arithmetic---was the limiting factor (126\% of BRAM), and give the five changes that bring it to 4.5\% while cutting latency a further 2.7$\times$.
+\item \textbf{A validated cycle model and design-space sweep.}
+A Zhang-style analytical cycle model that predicts all seven synthesized design points within 0.4\%, which identifies where extra DSPs stop paying off.
+\end{enumerate}
+For future researchers, the golden-file flow and cycle model let a new tiling or precision choice be evaluated in seconds and verified automatically, before spending tens of minutes on synthesis and implementation.
+
+\section{Related Work}
+Zhang et al.~\cite{zhang2015} introduced the tiled FPGA CNN accelerator, with $T_m\times T_n$ unrolled multiplier arrays sized by roofline analysis; our design follows this template (Figure~\ref{fig:tiled}).
+Qiu et al.~\cite{qiu2016} showed that 16- and 8-bit fixed-point data reduces the resources and bandwidth of embedded FPGA CNNs with little accuracy loss.
+FINN~\cite{umuroglu2017} pushed precision to binary weights with a streaming dataflow architecture, and Jacob et al.~\cite{jacob2018} established integer-only quantization for inference.
+Hao et al.~\cite{hao2019} co-designed a lightweight CNN and its FPGA accelerator for an edge Xilinx board, targeting object detection with a larger network than ours.
+On the application side, NEU~\cite{song2013} is a standard steel-defect benchmark, and recent work improves its accuracy with self-supervised pretraining on GPUs~\cite{hu2025}.
+In industry, inspection usually runs on GPU PCs or embedded GPUs; on Kria boards the standard route is a generic INT8 engine (the Vitis AI DPU).
+These works target accuracy or general-purpose engines rather than the lowest latency for one network on a low-power edge FPGA, which is the gap this project addresses.
+
+\section{Approach}
+\subsection{Dataset, model and quantization}
+We use NEU-CLS~\cite{song2013}: 1{,}800 images, 300 per class, resized from $200\times200$ to $64\times64$.
+A stratified split (seed 295) gives 1{,}440 training and 360 test images (240 and 60 per class).
+The network has three $3\times3$ convolutions with ReLU and $2\times2$ max pooling ($1\to8\to16\to32$ channels; feature maps $8\times32\times32$, $16\times16\times16$, $32\times8\times8$) and a fully connected layer ($2048\to6$).
+It needs 2{,}666{,}496 MACs per image (conv1 294{,}912; conv2 1{,}179{,}648; conv3 1{,}179{,}648; FC 12{,}288).
+We trained it in PyTorch for 30 epochs with Adam (learning rate 0.001, batch 32).
+The network is deliberately small: all weights fit on chip, so the only off-chip traffic is the 8\,KB input image and six outputs.
+
+We quantize with per-layer $Q(W,I)$ fixed-point formats, calibrated on training images only (Table~\ref{tab:fmt}).
+The rounding contract is round-half-up (\texttt{AP\_RND}), saturation (\texttt{AP\_SAT}), one rounding per output and 64-bit accumulators.
+Table~\ref{tab:acc} shows that 16-bit keeps full float accuracy, while 8-bit loses 5 points, outside our 1\% goal, so only 16-bit was built in hardware.
+
+\begin{table}[t]
+\caption{16-bit fixed-point formats $Q(W,I)$: $W$ total bits, $I$ integer bits including sign.}
+\label{tab:fmt}
+\small
+\begin{tabular}{lcc}
+\toprule
+Layer & Weights & Output \\
+\midrule
+input & none & (16, 2) \\
+conv1, conv2 & (16, 1) & (16, 1) \\
+conv3 & (16, 1) & (16, 3) \\
+fc & (16, 1) & (16, 7) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Test accuracy on all 360 held-out images (Python / C reference).}
+\label{tab:acc}
+\small
+\begin{tabular}{lrrl}
+\toprule
+Precision & Correct & Accuracy & Change \\
+\midrule
+float32 & 344 & 95.56\% & baseline \\
+16-bit fixed & 344 & 95.56\% & 0.00 pp \\
+8-bit fixed & 326 & 90.56\% & $-$5.00 pp \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Verification flow}
+Python exports golden inputs and outputs for every layer on 12 test images (two per class).
+The HLS testbench feeds each layer its golden input and compares its output bit-for-bit, so a bug appears in the layer that has it instead of propagating into later layers.
+Merged conv and pool stages are checked directly against the golden pool outputs.
+Every optimization had to reach 0 mismatches in C simulation and C/RTL co-simulation before we kept it, and the same golden files are checked again on the board.
+
+\subsection{Accelerator design}
+All designs target the xck26 device at 100\,MHz with Vitis HLS 2026.1~\cite{vitishls}.
+Figure~\ref{fig:tiled} shows the Zhang-style tiled convolution engine used throughout: input and weight tiles in on-chip buffers feed a $T_m\times T_n$ MAC array with adder trees; the output tile accumulates on chip before write-back.
+
+\begin{figure}[t]
+\includegraphics[width=\columnwidth]{fig_tiled.png}
+\caption{Tiled convolution engine following Zhang et al.~\cite{zhang2015}.
+Input and weight tiles are partitioned across on-chip banks; a $T_m\times T_n$ multiplier array with adder trees accumulates the output tile (array size illustrative).}
+\Description{Block diagram: DDR connected to input, weight, and output tile buffers feeding a Tm by Tn MAC compute engine with adder trees.}
+\label{fig:tiled}
+\end{figure}
+
+\textbf{Baseline.}
+Plain C loops with no directives.
+It is correct (12/12) but performs about one multiply per clock: 2{,}549{,}799 cycles (25.5\,ms), 12 DSPs and 90 BRAM18 (31\%, HLS estimate).
+
+\textbf{opt\_v1: tiling.}
+Following Zhang et al.~\cite{zhang2015}, conv2 and conv3 loops are tiled into $16\times16$ output tiles, the $T_m$ (output channel) and $T_n$ (input channel) loops are fully unrolled into a multiplier array with adder trees, and the pixel loop is pipelined at II\,=\,1.
+Tile buffers are partitioned so each multiplier receives operands every cycle.
+Latency falls to 69{,}809 cycles (0.70\,ms, 36.5$\times$), but the design needs 362 BRAM18, 126\% of the 288 available, and cannot be placed.
+Of these, 160 hold per-layer 64-bit accumulator buffers, and many others are partly empty per-channel memories.
+
+\textbf{opt\_v2: memory-first redesign.}
+Five changes fix the memory problem and the new conv1 bottleneck:
+\begin{enumerate}
+\item conv1 becomes a $3\times3$ sliding window with a line buffer, 72 multiplies per clock (conv1 + pool: 46{,}283 $\to$ 4{,}302 cycles).
+\item Max pooling is fused into each convolution's write-out, so full-size conv outputs are never stored.
+Pooling after rounding is exact because ReLU and rounding are monotonic.
+\item Large buffers move to UltraRAM, with channels packed into wide words.
+\item conv2 and conv3 share one accumulator buffer, safe because they never run at the same time.
+\item Bias is loaded on the first accumulation pass, removing a separate initialization step.
+\end{enumerate}
+In conv2 ($T_n=8$, $T_m=16$), each clock reads 8 input pixels, broadcasts each to 16 output lanes (128 multipliers), and reduces them with 16 adder trees into partial sums held in URAM.
+Weights stay fixed for a 256-pixel tile (weight stationary), each input pixel is used by 16 lanes, and each partial sum stays on chip through all nine taps before it is pooled and written once.
+\texttt{opt\_v2} takes 25{,}920 cycles in co-simulation, identical on all 12 images.
+
+\subsection{Cycle model and design-space exploration}
+For each tiled layer we predict $\lceil M/T_m\rceil\lceil N/T_n\rceil K^2 R C$ cycles, plus the pooling write-out and the fixed cost of the image load, conv1 and FC.
+We swept seven $(T_n\times T_m)$ choices for conv2 and conv3 (conv1 and FC fixed) and synthesized each (Table~\ref{tab:dse}, Figure~\ref{fig:dse}).
+The model is within 0.4\% of synthesis on every point.
+Latency falls almost linearly with DSPs up to \texttt{opt\_v2} (460 DSPs) and then flattens: doubling conv3 to $16\times32$ adds 256 DSPs for only about 10\% speedup, because the fixed cost (image copy, conv1 and FC, about 10.5K cycles) dominates.
+We therefore chose \texttt{opt\_v2}.
+
+\begin{table}[t]
+\caption{Design-space exploration (Vitis HLS 2026.1, 100\,MHz, all points bit-exact). Error is model vs.\ synthesis.}
+\label{tab:dse}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccrrrr}
+\toprule
+Point & conv2 & conv3 & DSP & Synth cyc. & Err. & ms \\
+\midrule
+small & 4$\times$8 & 8$\times$8 & 172 & 69{,}018 & $-$0.2\% & 0.690 \\
+mid\_low & 8$\times$8 & 8$\times$8 & 204 & 50{,}586 & $-$0.3\% & 0.506 \\
+v2\_c3half & 8$\times$16 & 16$\times$8 & 332 & 31{,}062 & $-$0.3\% & 0.311 \\
+c3\_narrow & 8$\times$16 & 8$\times$16 & 332 & 30{,}542 & $-$0.3\% & 0.305 \\
+c2\_narrow & 4$\times$16 & 16$\times$16 & 396 & 35{,}148 & $-$0.3\% & 0.351 \\
+\textbf{opt\_v2} & 8$\times$16 & 16$\times$16 & 460 & 25{,}932 & $-$0.4\% & 0.259 \\
+v2\_c3double & 8$\times$16 & 16$\times$32 & 716 & 23{,}357 & $-$0.4\% & 0.234 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\includegraphics[width=\columnwidth]{fig_dse.png}
+\caption{Latency vs.\ DSPs for the seven design points. The line is the cycle model; dots are synthesis.}
+\Description{Scatter plot of latency against DSP slices; latency drops steeply until about 460 DSPs (opt\_v2) and then flattens.}
+\label{fig:dse}
+\end{figure}
+
+\subsection{Board integration}
+The accelerator is implemented in Vivado and run on the KR260 under Ubuntu 24.04 (aarch64).
+We package the bitstream as a Kria application (\texttt{cnn\_opt\_v2}), load it with \texttt{sudo xmutil loadapp cnn\_opt\_v2}, and drive inference from a userspace host (\texttt{fpga\_test\_cnn}) that maps PS$\leftrightarrow$PL buffers (hugetlb), writes each $64\times64$ image, starts the accelerator, and compares the six logits against golden files.
+CPU baselines use the same Q16 math in \texttt{test\_ref} / \texttt{test\_ref\_mt} under \texttt{\textasciitilde/cpu\_baseline}.
+
+\section{Experimental Results}
+\subsection{Latency and resources}
+Table~\ref{tab:speed} summarizes the three designs.
+After place-and-route, \texttt{opt\_v2} uses 20{,}626 LUTs (18\%), 13{,}774 FFs (6\%), 460 DSPs (37\%), 6.5 BRAM36 (4.5\%) and 27 URAMs (42\%), and meets timing at 9.13\,ns against the 10\,ns target.
+The critical path is conv3's adders into the accumulator URAM, about 70\% of it routing delay.
+HLS estimates were pessimistic for LUTs (42\% estimated vs.\ 18\% after routing).
+Per-stage cycles (Table~\ref{tab:stage}) show that conv1 dominated \texttt{opt\_v1}, while in \texttt{opt\_v2} conv2 is the largest stage and the image copy is 4{,}098 of 25{,}920 cycles (16\%).
+
+\begin{table}[t]
+\caption{Latency per image at 100\,MHz. \texttt{opt\_v2} cycles from RTL co-simulation; baseline and \texttt{opt\_v1} from HLS synthesis.}
+\label{tab:speed}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Design & Cycles & Time & Speedup & BRAM18 \\
+\midrule
+baseline & 2{,}549{,}799 & 25.5\,ms & 1$\times$ & 90 (31\%) \\
+opt\_v1 & 69{,}809 & 0.70\,ms & 36.5$\times$ & 362 (126\%) \\
+opt\_v2 & 25{,}920 & 0.26\,ms & 98.4$\times$ & 13 (4.5\%)$^*$ \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize $^*$Post-route: 6 RAMB36 + 1 RAMB18 = 6.5 of 144 BRAM36 tiles.
+\end{table}
+
+\begin{table}[t]
+\caption{Cycles per stage (from per-module csynth reports).}
+\label{tab:stage}
+\small
+\begin{tabular}{lrr}
+\toprule
+Stage & opt\_v1 & opt\_v2 \\
+\midrule
+copy image on chip & 4{,}098 & 4{,}098 \\
+conv1 + pool1 & 46{,}283 & 4{,}302 \\
+conv2 + pool2 & 11{,}603 & 10{,}301 \\
+conv3 + pool3 & 5{,}735 & 5{,}147 \\
+fully connected & 2{,}066 & 2{,}066 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Roofline}
+Per image, \texttt{opt\_v2} performs 5.33\,M operations and moves 8{,}204 bytes off chip, an arithmetic intensity of about 650 ops/byte, far to the right of any ridge point, so the design is compute-bound.
+It achieves 20.4\,GOPS on the board, 22\% of its 92\,GOPS peak (460 DSPs $\times$ 100\,MHz $\times$ 2).
+Utilization is limited because the layers run one after another, so most multipliers idle while conv1, the image copy and FC run.
+
+\subsection{On-board results vs.\ Arm CPU}
+On the KR260, \texttt{opt\_v2} takes 0.261\,ms per image including the Arm-to-FPGA handoff, within 1\% of co-simulation (0.259\,ms).
+All 12 golden images were classified correctly with 0 element mismatches, identically across 5 runs and a 100-run repeat (200 timed inferences per run).
+Table~\ref{tab:cpu} compares it with the same 16-bit C code on the Cortex-A53 cores.
+With all four cores, \texttt{-O3} and NEON, the CPU reaches 2.89\,ms per image (346 images/s); \texttt{opt\_v2} is 11$\times$ faster (3{,}830 images/s).
+For a single image the comparison is 43$\times$, since each image still runs on one core.
+Against float C on four cores (5.34\,ms), the speedup is 20.5$\times$.
+
+\begin{table}[t]
+\caption{Measured time per image on the KR260 (16-bit C, same math as the FPGA). Multi-core rows run one image per core; ms/image = wall time for 400 images / 400.}
+\label{tab:cpu}
+\small
+\begin{tabular}{lrr}
+\toprule
+Platform & ms/image & opt\_v2 faster \\
+\midrule
+A53, 1 core, \texttt{-O2}, float & 45.18 & 173$\times$ \\
+A53, 1 core, \texttt{-O2}, 16-bit & 33.13 & 127$\times$ \\
+A53, 1 core, \texttt{-O3} + NEON & 11.13 & 43$\times$ \\
+A53, 4 cores, \texttt{-O3} + NEON & 2.89 & 11$\times$ \\
+\textbf{FPGA opt\_v2} & \textbf{0.261} & 1$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Power and energy}
+We measured power with the INA260 sensor on the SOM's 5\,V input rail, averaging samples during sustained loops and cross-checking with \texttt{xlnx\_platformstats}.
+The SOM draws 3.16\,W idle, 3.32\,W running \texttt{opt\_v2} and 3.41\,W running the single-core \texttt{-O2} C reference.
+Energy per image is therefore 0.87\,mJ on the FPGA (about 1{,}150 images per joule) versus 154\,mJ for float C and 113\,mJ for 16-bit C---178$\times$ and 130$\times$ less.
+Because both power levels are close to idle, nearly all of the gain comes from finishing sooner.
+Counting only power above idle, the FPGA uses about 0.041\,mJ per image versus about 11\,mJ for float C.
+Whole-SOM efficiency is about 6\,GOPS/W.
+
+\subsection{Limitations}
+Power is for the whole SOM, not the programmable logic alone, and excludes the carrier board.
+Power was not measured for the four-core CPU run, so energy is compared against the single-core build.
+Baseline and \texttt{opt\_v1} latencies are HLS estimates; only \texttt{opt\_v2} was run on the board.
+Full 360-image accuracy is reported for the bit-exact Python/C model; the PL path was signed off on the 12-image golden set used throughout HLS.
+
+\section{Conclusion}
+A small CNN for steel defect classification runs on the KR260 at 0.261\,ms and 0.87\,mJ per image, bit-exact with its 16-bit software model and with no loss in accuracy against float.
+The main lesson is that, once tiling exposes parallelism, on-chip memory organization rather than arithmetic decides whether a design fits: five memory-focused changes took BRAM from 126\% to 4.5\% while giving a further 2.7$\times$ speedup.
+A simple cycle model was accurate enough (within 0.4\%) to choose the design point without exhaustive synthesis, and the per-layer golden flow made every optimization safe to try.
+
+\section{Future Work}
+\begin{enumerate}
+\item \textbf{Layer-level DATAFLOW} to overlap conv1 of image $i{+}1$ with conv2 and conv3 of image $i$, raising DSP utilization above 22\%.
+\item \textbf{Stream the input} directly into conv1's line buffer to hide the image copy (up to 16\% of cycles).
+\item \textbf{8-bit hardware} after quantization-aware training closes the 5-point accuracy gap.
+\item \textbf{Measure the PL rail alone} and the four-core CPU run's power; run all 360 test images through the PL path.
+\item \textbf{Compare with the Vitis AI DPU} on the same board, and extend to larger inputs such as Severstal line images~\cite{severstal2019}.
+\end{enumerate}
+
+\section*{Source Code and Demo}
+Source code is at \url{https://github.com/MOONx02/ecps295-steel-cnn-kr260}.
+The repository mirrors this paper's artifact tree:
+\texttt{train/} (PyTorch training, quantization, and export),
+\texttt{export/} (golden layer dumps, \texttt{weights.h}/\texttt{.c}, \texttt{quant\_config.json}),
+\texttt{hls/} (baseline / \texttt{opt\_v1} / \texttt{opt\_v2} sources, testbench, and \texttt{run\_hls*.tcl}),
+\texttt{board/} (KR260 host \texttt{fpga\_test\_cnn.c}, bit-exact CPU reference under \texttt{cpu\_baseline/}, and helper scripts),
+\texttt{dse/} (design-space CSV, figures, notes),
+and \texttt{results/} (FPGA 100-run logs, CPU baselines, power).
+A demo video of the on-board run is included when available.
+On the board, load a locally built Kria app with \texttt{xmutil loadapp cnn\_opt\_v2} and run \texttt{./fpga\_test\_cnn}; regenerate HLS with \texttt{vitis-run --mode hls --tcl hls/run\_hls\_v2.tcl}.
+
+\section*{Author Contributions}
+Tae Moon: model training, quantization, golden data and accuracy evaluation, and the HLS accelerator (baseline, \texttt{opt\_v1}, \texttt{opt\_v2}), plus KR260 measurement support.
+Lindsay Li: design-space exploration, cycle-model validation, figures and analysis.
+Xinyu Yao: HLS starter code, Vivado build and KR260 board bring-up.
+All authors contributed to the report and presentation.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+\end{document}

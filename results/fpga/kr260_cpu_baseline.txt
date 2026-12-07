@@ -1,0 +1,6 @@
+KR260 ARM CPU baseline (Ubuntu 24.04, aarch64, static test_ref)
+200 repeats of first image, inference-only:
+  float  45.179748 ms/image
+  Q16    33.131816 ms/image
+12/12 PASS, Q16 exact mismatches=0
+Source: board ~/kr260_cpu_baseline.txt  2026-11-17

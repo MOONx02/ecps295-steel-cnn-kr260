@@ -1,0 +1,182 @@
+{
+  "class_order": [
+    "crazing",
+    "inclusion",
+    "patches",
+    "pitted_surface",
+    "rolled-in_scale",
+    "scratches"
+  ],
+  "stages": {
+    "conv1_relu": [
+      8,
+      64,
+      64
+    ],
+    "pool1": [
+      8,
+      32,
+      32
+    ],
+    "conv2_relu": [
+      16,
+      32,
+      32
+    ],
+    "pool2": [
+      16,
+      16,
+      16
+    ],
+    "conv3_relu": [
+      32,
+      16,
+      16
+    ],
+    "pool3": [
+      32,
+      8,
+      8
+    ],
+    "logits": [
+      6
+    ]
+  },
+  "endian": "little",
+  "flatten": "C,H,W contiguous; fc input c*64+y*8+x",
+  "sample_count": 12,
+  "samples": [
+    {
+      "id": 0,
+      "dataset_index": 12,
+      "path": "Cr_11.bmp",
+      "label": 0,
+      "predictions": {
+        "float": 0,
+        "16": 0,
+        "8": 0
+      }
+    },
+    {
+      "id": 1,
+      "dataset_index": 301,
+      "path": "In_10.bmp",
+      "label": 1,
+      "predictions": {
+        "float": 1,
+        "16": 1,
+        "8": 1
+      }
+    },
+    {
+      "id": 2,
+      "dataset_index": 911,
+      "path": "Pa_109.bmp",
+      "label": 2,
+      "predictions": {
+        "float": 2,
+        "16": 2,
+        "8": 2
+      }
+    },
+    {
+      "id": 3,
+      "dataset_index": 602,
+      "path": "PS_100.bmp",
+      "label": 3,
+      "predictions": {
+        "float": 3,
+        "16": 3,
+        "8": 3
+      }
+    },
+    {
+      "id": 4,
+      "dataset_index": 1202,
+      "path": "RS_100.bmp",
+      "label": 4,
+      "predictions": {
+        "float": 4,
+        "16": 4,
+        "8": 1
+      }
+    },
+    {
+      "id": 5,
+      "dataset_index": 1505,
+      "path": "Sc_103.bmp",
+      "label": 5,
+      "predictions": {
+        "float": 5,
+        "16": 5,
+        "8": 3
+      }
+    },
+    {
+      "id": 6,
+      "dataset_index": 14,
+      "path": "Cr_111.bmp",
+      "label": 0,
+      "predictions": {
+        "float": 0,
+        "16": 0,
+        "8": 0
+      }
+    },
+    {
+      "id": 7,
+      "dataset_index": 303,
+      "path": "In_101.bmp",
+      "label": 1,
+      "predictions": {
+        "float": 1,
+        "16": 1,
+        "8": 1
+      }
+    },
+    {
+      "id": 8,
+      "dataset_index": 915,
+      "path": "Pa_112.bmp",
+      "label": 2,
+      "predictions": {
+        "float": 2,
+        "16": 2,
+        "8": 2
+      }
+    },
+    {
+      "id": 9,
+      "dataset_index": 605,
+      "path": "PS_103.bmp",
+      "label": 3,
+      "predictions": {
+        "float": 3,
+        "16": 3,
+        "8": 3
+      }
+    },
+    {
+      "id": 10,
+      "dataset_index": 1204,
+      "path": "RS_102.bmp",
+      "label": 4,
+      "predictions": {
+        "float": 4,
+        "16": 4,
+        "8": 1
+      }
+    },
+    {
+      "id": 11,
+      "dataset_index": 1511,
+      "path": "Sc_109.bmp",
+      "label": 5,
+      "predictions": {
+        "float": 5,
+        "16": 5,
+        "8": 5
+      }
+    }
+  ]
+}

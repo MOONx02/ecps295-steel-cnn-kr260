@@ -1,0 +1,14 @@
+{
+    "fpga_cycles":  25920,
+    "cpu_float_ms":  45.18,
+    "speedup_vs_cpu_q16":  126.9,
+    "fpga_ms":  0.261,
+    "repeat_pass":  100,
+    "fpga_projected_ms":  0.26,
+    "date":  "2026-11-17",
+    "repeat_n":  100,
+    "design":  "cnn_opt_v2",
+    "board":  "KR260",
+    "accuracy":  "12/12 bit-exact",
+    "cpu_q16_ms":  33.13
+}
